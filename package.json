@@ -50,6 +50,13 @@
       ]
     }
   },
+  "scripts": {
+    "test": "node --test test/advert.mjs test/approval.mjs test/docs.mjs test/gates.mjs test/panel.mjs test/peer.mjs test/security.mjs",
+    "test:smoke": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "yaml": "^2.6.1"
   }

@@ -40,8 +40,8 @@ function sendJson(res, status, value) {
  * Shape of a host service, for deciding whether a feature can be built at all.
  *
  * The plugin soft-depends on services it does not inject (`sessionController`,
- * `agents`, 鈥? and their signatures differ between harness versions. Rather than
- * guess 鈥?twice now a guess cost a wrong implementation 鈥?this reports exactly
+ * `agents`) and their signatures differ between harness versions. Rather than
+ * guess — twice now a guess cost a wrong implementation — this reports exactly
  * what the running host exposes. Read-only, loopback only, fixed allowlist.
  */
 const INTROSPECTABLE = new Set(['agents', 'agentLoop', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'webServer', 'pluginManager', 'tools'])
@@ -229,7 +229,8 @@ function panelApi(engine, ctx) {
 
 export function apply(ctx) {
   // `ctx.effect` is what makes the disposer authoritative: on profile
-  // recomposition the old engine stops 鈥?and releases its listening socket 鈥?  // before a new one starts.
+  // recomposition the old engine stops — and releases its listening socket —
+  // before a new one starts.
   ctx.effect(() => {
     const engine = new SyncEngine(ctx)
     engine.start().catch((error) => {

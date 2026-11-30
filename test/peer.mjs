@@ -11,17 +11,19 @@
 //     bundle set and records every install instead of running pnpm.
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
 
-const home = path.resolve(process.argv[2] || '')
+// No argument means "give me a throwaway home". It used to mean the current
+// directory, so `node --test` wrote peer-sync/config.json (with the shared
+// token), state.json and sync.log straight into the repository.
+const explicitHome = typeof process.argv[2] === 'string' ? process.argv[2].trim() : ''
+const home = explicitHome ? path.resolve(explicitHome) : fs.mkdtempSync(path.join(os.tmpdir(), 'peer-sync-home-'))
 const runForMs = Number(process.argv[3] || 8000)
 const label = process.argv[4] || path.basename(home)
 
-if (!home) {
-  console.error('usage: node test/peer.mjs <home> <runForMs> [label]')
-  process.exit(2)
-}
+if (!explicitHome) console.log(`[${label}] no home argument; using temporary ${home}`)
 
 process.env.DSH_HOME = home
 process.env.DSH_PROFILE_DIR = path.join(home, 'profiles', 'desktop')

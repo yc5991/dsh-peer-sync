@@ -3,3 +3,23 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Runtime state: the plugin writes these under $DSH_HOME (default ~/.dsh).
+# They must never be committed; peer-sync/config.json holds the shared token.
+/peer-sync/
+/profiles/
+
+# Local environments and key material
+.env
+.env.*
+*.pem
+*.key
+
+# Python helpers under docs/ may create these when run
+__pycache__/
+*.pyc
+
+# Package-manager debris
+npm-debug.log*
+pnpm-debug.log*
+coverage/

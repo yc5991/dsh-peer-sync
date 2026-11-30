@@ -15,7 +15,7 @@ agent 会执行 `plugin_manager install_bundle`（GitHub 直装），装完重�
 之后两台机器会：
 
 1. 每隔几秒在局域网广播一条 UDP beacon（`udp:4401`，含机器 id、HTTP 端口、token 指纹，不含密钥）
-2. 收到陌生 beacon → 自动完成配对握手，各自交换自己的 token，写进本机 `config.json`
+2. 收到陌生 beacon → 自动完成配对握手，各自把**为对方签发的一枚专用密钥**写进本机 `config.json`（共享 token 不参与配对）
 3. 开始同步，日志里出现 `paired (discovered)` 和 `peer saved`
 
 **不需要**填 IP、端口、token——除非你的网络阻止广播（见下面的排查）。
@@ -33,9 +33,9 @@ agent 会执行 `plugin_manager install_bundle`（GitHub 直装），装完重�
 
 安全边界（重要）：
 
-- `auto` 模式下的首次配对**没有任何密钥**，同网段的任何人都能完成握手并拿到你的 token，进而读到你的 API key。**在公共 Wi-Fi / 宿舍网请把 `mode` 改成 `"code"`**，两台设同一个码（例如 `"code": "482913"`）。
-- 已经配置过的地址例外：如果对端地址本来就在你的 `peers` 里，它来握手会被接受（这是为了"Mac 装完不用改配置"这个场景）。
-- 配对只是交换 token，**不会**因此共享凭据：真正的同步内容仍由 `sync.*` 开关决定，凭据要 `sync.credentials: true` 才走。
+- `auto` 模式下的首次配对**不校验任何秘密**，同网段的任何人都能完成握手并拿到一枚能访问你的专用密钥，进而读到你的 API key。**在公共 Wi-Fi / 宿舍网请把 `mode` 改成 `"code"`**，两台设同一个码（例如 `"code": "482913"`）。
+- 地址不当作身份：即使对端地址已经在 `peers` 里，它来握手也要按上面的策略判定（DHCP 会复用地址，同一台机器上别的进程也能从同一个 IP 发起请求）。
+- 配对只签发专用密钥，**不交换共享 token**，也**不会**因此共享凭据：真正的同步内容仍由 `sync.*` 开关决定，凭据要 `sync.credentials: true` 才走。
 
 > 直连网线（点对点，中间没有别人的设备）用默认 `auto` 是合适的；同一个家里 Wi-Fi 想更稳妥就换 `code`。
 
@@ -375,7 +375,7 @@ POST /api/peer-sync/project/open {"localPath": "Z:\\ds"}
   "version": 1,
   "enabled": true,
   "self": "win",
-  "token": "本机自己的密钥（首次运行自动生成，配对时与对端交换）",
+  "token": "本机自己的共享 token（首次运行自动生成；不再用于配对，只兼容旧版/手写对端与 WebDAV）",
   "listen": { "host": "10.77.0.1", "port": 4400 },
   "peers": [{ "id": "对端节点 id", "name": "mac", "url": "http://10.77.0.2:4400", "token": "它发给我的密钥", "inbound": "我发给它的密钥", "trust": "explicit", "pairedVia": "first" }],
   "autoPush": true,
@@ -406,7 +406,7 @@ POST /api/peer-sync/project/open {"localPath": "Z:\\ds"}
 | `peers[].inbound`（配对时发的专用密钥） | 能 | 生效：`403 peer-revoked`，连 WebDAV 挂载一起拒 |
 | `token`（本机自己的共享 token） | 不能（兼容旧版与手写配置） | 不生效——这正是需要轮换 token 的原因 |
 
-配对响应只在对方**没有**出示自己的 `grant`（也就是旧版）时才回送共享 token，新版对之间不再交换它。
+配对请求只带节点 id、端口、配对码和新签发的 `grant`，两个方向都**不再出现共享 token**：响应里只有给这一台机器的专用密钥。旧版对端因此无法再与新版本完成配对（它会等一个共享 token 才会认为配对成功）。
 
 迁移（两台都升到 0.4.0 之后，做一次）：
 
@@ -542,6 +542,8 @@ WARN  peer advertises bundles            none: its sync.bundles is off, so the p
 
 不带 `--peer` 就只查本机。任何一条 FAIL 都会让退出码非 0，可以挂进脚本。它检查的是"能不能真的投递并拿到回话"——不是端口通不通，那个 `local hello` 已经覆盖了。
 
+离线测试与被测实例分开：`npm test` 跑 `node --test` 的 7 个纯逻辑/渲染/文档/安全文件，不需要任何运行中的 dsh（CI 跑的就是这条）；`node test/smoke.mjs` 是上面那条**需要有活实例**的自检，两者不要混用。
+
 下面是手动的等价物：
 
 ```powershell
@@ -593,13 +595,13 @@ loaded from file:///…/dsh-peer-sync/lib/sync.js build=0.8.5 pid=44476
 
 ## 升级另一台机器（对方 agent 不可用时）
 
-共享目录里放了一个脚本（Windows 侧路径 C:\\Users\\<你>\\DSH\\Projects\\upgrade-peer-sync.sh，Mac 侧是挂载点下的 upgrade-peer-sync.sh）：它固定 pin、安装、用 bundle 摘/放触发重载，最后打印 uild 和 loadedFrom。先读一遍再跑：
+共享目录里放了一个脚本（Windows 侧路径 C:\\Users\\<你>\\DSH\\Projects\\upgrade-peer-sync.sh，Mac 侧是挂载点下的 upgrade-peer-sync.sh）：它固定 pin、安装、用 bundle 摘/放触发重载，最后打印 build 和 loadedFrom。先读一遍再跑：
 
-`powershell
+```powershell
 bash /Volumes/dav/upgrade-peer-sync.sh d30617f
-`
+```
 
-它只碰 ~/.dsh/profiles/desktop/package.json（先备份）、装包、摘放 bundle，然后用 uild 自证。这一步不依赖对方机器上的 agent——当那边的模型调用在重试、或者它的会话被归档到看不见时，这是唯一还能推进升级的路。
+它只碰 ~/.dsh/profiles/desktop/package.json（先备份）、装包、摘放 bundle，然后用 build 自证。这一步不依赖对方机器上的 agent——当那边的模型调用在重试、或者它的会话被归档到看不见时，这是唯一还能推进升级的路。
 
 ## 已知局限
 
@@ -652,6 +654,7 @@ test/panel.mjs      面板渲染树（替身 React，断言用户读到的文字
 test/smoke.mjs      一键自检：本机走完会话生命周期，对端只读
 test/fake-peer.mjs  peer.mjs 用的假对端
 test/peer.mjs       独立双节点验证脚本（假 credentials + 假 pluginManager）
+test/security.mjs   安全回归：配对不外发 token、接收侧 sync.* 门禁、日志脱敏、配对失败冷却
 ```
 
 图在 [`docs/architecture.md`](docs/architecture.md)：`docs/architecture.png` 是两端组件图，`docs/flow.png` 是同步 tick 与远程投递两条主流程，两张都由 `docs/render-*.py` 生成。
