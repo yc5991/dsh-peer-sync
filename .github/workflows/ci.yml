@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # There is no package-lock.json (the repo ships a pnpm lockfile), so
+      # `npm ci` cannot run here. The single runtime dependency makes a plain
+      # install fast and reproducible enough for CI.
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: npm test

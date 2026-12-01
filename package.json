@@ -31,6 +31,7 @@
     "index.js",
     "client.js",
     "lib/*.js",
+    "scripts/preview.mjs",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -49,6 +50,14 @@
         "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
+  },
+  "scripts": {
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test test/advert.mjs test/approval.mjs test/docs.mjs test/gates.mjs test/panel.mjs test/peer.mjs test/security.mjs",
+    "test:smoke": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "yaml": "^2.6.1"

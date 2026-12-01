@@ -40,8 +40,8 @@ function sendJson(res, status, value) {
  * Shape of a host service, for deciding whether a feature can be built at all.
  *
  * The plugin soft-depends on services it does not inject (`sessionController`,
- * `agents`, 鈥? and their signatures differ between harness versions. Rather than
- * guess 鈥?twice now a guess cost a wrong implementation 鈥?this reports exactly
+ * `agents`) and their signatures differ between harness versions. Rather than
+ * guess — twice now a guess cost a wrong implementation — this reports exactly
  * what the running host exposes. Read-only, loopback only, fixed allowlist.
  */
 const INTROSPECTABLE = new Set(['agents', 'agentLoop', 'sessionController', 'sessionQuery', 'workspaceRegistry', 'webServer', 'pluginManager', 'tools'])
@@ -112,6 +112,16 @@ function panelApi(engine, ctx) {
       }
       const url = new URL(req.url || '/', 'http://gui.local')
       const route = url.pathname.slice(API_PREFIX.length)
+
+      if (req.method === 'GET' && route === '/preview') {
+        const peer = engine.config?.peers?.find(item => item.name === url.searchParams.get('peer'))
+        if (!peer || peer.trust === 'revoked') {
+          sendJson(res, 404, { ok: false, reason: 'unknown-or-revoked-peer' })
+          return
+        }
+        sendJson(res, 200, await engine.previewPeer(peer))
+        return
+      }
 
       // Rebuilt on every request: the panel must never show a stale peer state
       // just because the page was opened before the last sync pass.
@@ -229,7 +239,8 @@ function panelApi(engine, ctx) {
 
 export function apply(ctx) {
   // `ctx.effect` is what makes the disposer authoritative: on profile
-  // recomposition the old engine stops 鈥?and releases its listening socket 鈥?  // before a new one starts.
+  // recomposition the old engine stops — and releases its listening socket —
+  // before a new one starts.
   ctx.effect(() => {
     const engine = new SyncEngine(ctx)
     engine.start().catch((error) => {

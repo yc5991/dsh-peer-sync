@@ -15,7 +15,15 @@ const withPeer = args.includes('--peer')
 
 const home = process.env.USERPROFILE || process.env.HOME || ''
 const configPath = path.join(home, '.dsh', 'peer-sync', 'config.json')
-const config = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''))
+let config
+try {
+  config = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''))
+} catch (error) {
+  // This is a live self-check, not a unit test: without an installed and running
+  // instance there is nothing to check. Say so and pass instead of crashing.
+  console.log(`SKIP  live self-check: cannot read ${configPath} (${error.message})`)
+  process.exit(0)
+}
 const listen = `http://${config.listen.host}:${config.listen.port}`
 const token = config.token
 const peer = Array.isArray(config.peers) ? config.peers[0] : null
@@ -57,6 +65,16 @@ const call = async (base, route, init, peerToken) => {
 
 const post = (route, payload) => call(listen, route, { method: 'POST', body: JSON.stringify(payload) })
 
+// Summary and exit code live in one place: the early `return` in the first
+// failure path used to skip the `process.exitCode` line entirely, so a run that
+// printed FAIL still exited 0 and `node --test` counted it as a pass.
+const finish = () => {
+  const failed = rows.filter((row) => !row.ok).length
+  const suffix = withPeer ? '' : ' (peer skipped: run with --peer)'
+  console.log(`\n${rows.length - failed}/${rows.length} checks passed${suffix}${warnings > 0 ? `, ${warnings} warning(s)` : ''}`)
+  process.exitCode = failed === 0 ? 0 : 1
+}
+
 const run = async () => {
   // 1. This machine answers at all, and says which code it runs.
   try {
@@ -72,6 +90,7 @@ const run = async () => {
     else add('local publishes sessions', false, 'nothing published while share.sessions is on')
   } catch (error) {
     add('local hello', false, error.message)
+    finish()
     return
   }
 
@@ -173,10 +192,7 @@ const run = async () => {
     }
   }
 
-  const failed = rows.filter((row) => !row.ok).length
-  const suffix = withPeer ? '' : ' (peer skipped: run with --peer)'
-  console.log(`\n${rows.length - failed}/${rows.length} checks passed${suffix}${warnings > 0 ? `, ${warnings} warning(s)` : ''}`)
-  process.exitCode = failed === 0 ? 0 : 1
+  finish()
 }
 
 run().catch((error) => {

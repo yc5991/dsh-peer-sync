@@ -76,6 +76,7 @@ config.remoteWorkspaces{register, mounts[{remote, local}]}
 | 接口 | 位置 | 认证 | 用途 |
 | --- | --- | --- | --- |
 | `GET /api/peer-sync/snapshot` | GUI 服务器 | loopback | 面板读快照（不再依赖注入） |
+| `GET /api/peer-sync/preview` | GUI 服务器 | loopback | 按 peer 名称比较两端清单，返回不同的单元编号与差异类型 |
 | `POST /api/peer-sync/prompt` | GUI 服务器 | loopback | 面板 → 对端会话投递 |
 | `POST /api/peer-sync/result` | GUI 服务器 | loopback | 预算到期后取回答案（带 `peer` 走对端，不带走本机） |
 | `POST /api/peer-sync/cancel` | GUI 服务器 | loopback | 中断回合（带 `peer` 走对端，不带走本机） |

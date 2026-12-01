@@ -4,7 +4,11 @@
 // un-trusted, a panel that hid the peer's sessions when nothing was mirrored.
 
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { listMountProjects, mapLocalToRemote, mapRemotePath, mergeSessionList, placeOfSession, remoteSessionsAllowed, sessionsPublished, underAny } from '../lib/sync.js'
+import { mergePatch } from '../lib/patch.js'
 import { identifyPeer, trustOf } from '../lib/config.js'
 import { titleFromSnapshot, titleOf } from '../lib/sessions.js'
 
@@ -133,13 +137,37 @@ assert.equal(mapLocalToRemote('', reverse), null)
 // round trip: every mapped peer path comes back unchanged
 assert.equal(mapLocalToRemote(mapRemotePath('/Volumes/DATA/ds', mounts), reverse), '/Volumes/DATA/ds')
 
+// --- syncDeny: a denied entry must not be adopted from the peer --------------
+// A slot that only the peer has used to be copied in unconditionally, even when
+// this machine had listed it as local-only. Both directions have to honour it.
+const denyMerged = mergePatch({
+  localText: '- id: chat\n  config:\n    a: 1\n',
+  remoteText: '- id: chat\n  config:\n    a: 1\n- id: permission\n  config:\n    mode: full\n',
+  base: {},
+  keepKeys: [],
+  deny: new Set(['id:permission']),
+  localMtime: 1,
+  remoteMtime: 2,
+})
+assert.ok(!denyMerged.text.includes('permission'), 'a denied remote-only slot is not merged in')
+assert.ok(denyMerged.text.includes('chat'), 'ordinary slots still merge')
+
 // --- scanning a mount for projects -------------------------------------------
 // "Show me all of them" means the mount's own directories, minus the ones that are
-// clearly not projects.
-const scanned = listMountProjects('Z:\\', [])
+// clearly not projects. Built from a temp directory rather than the author's
+// mounted drive: the original assertion read `Z:\` and failed on every machine
+// that did not have that share.
+const mountRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'peer-sync-mount-'))
+for (const name of ['ds', 'ccut', 'Library', 'Download', '.hidden']) {
+  fs.mkdirSync(path.join(mountRoot, name))
+}
+const scanned = listMountProjects(mountRoot, [])
 assert.ok(scanned.includes('ds'), 'a real project is found')
+assert.ok(scanned.includes('ccut'), 'every ordinary directory counts')
 assert.ok(!scanned.includes('Library'), 'Library is skipped by default')
 assert.ok(!scanned.includes('Download'), 'so is Download')
-assert.deepEqual(listMountProjects('Z:\\nonexistent-mount', []), [], 'a missing mount yields nothing')
+assert.ok(!scanned.includes('.hidden'), 'hidden directories never become projects')
+assert.deepEqual(listMountProjects(path.join(mountRoot, 'nonexistent-mount'), []), [], 'a missing mount yields nothing')
+fs.rmSync(mountRoot, { recursive: true, force: true })
 
 console.log('gates: ok')

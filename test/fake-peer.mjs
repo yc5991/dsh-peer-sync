@@ -6,6 +6,15 @@
 import dgram from 'node:dgram'
 import http from 'node:http'
 
+// A fixture, not a test: `node --test` discovers every file under test/, and
+// running this one without arguments broadcast on the default ports while the
+// rest of the suite ran, which auto-paired it with test/peer.mjs. Require the
+// ports so it only ever starts when a human (or another test) asks for it.
+if (typeof process.argv[2] !== 'string') {
+  console.log('fake-peer: fixture only; run with <httpPort> <discoveryPort> [runForMs]')
+  process.exit(0)
+}
+
 const httpPort = Number(process.argv[2] || 4599)
 const discoveryPort = Number(process.argv[3] || 4401)
 const runForMs = Number(process.argv[4] || 12000)
