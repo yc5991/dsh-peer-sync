@@ -457,7 +457,12 @@ window.__ModuleLoader__.load({
       }
 
       if (!props.peers.length) {
-        return h('p', { style: S.hint }, L('还没有对端。两台都装好后会自动发现并配对。', 'No peers yet. They pair automatically once both sides run.'))
+        const hints = {
+          code: L('在两台设备的 pairing.code 中填入相同的配对码，再启动两端插件。', 'Set the same pairing.code on both devices, then start both plugins.'),
+          off: L('自动配对已关闭。请在配置的 peers 中添加对端。', 'Automatic pairing is off. Add the other device to peers in the configuration.'),
+          auto: L('请在同一局域网内启动两端插件。首次配对后，可在这里核对设备名称。', 'Start both plugins on the same LAN. Check the device name here after the first pairing.'),
+        }
+        return h('p', { style: S.hint }, hints[props.mode] || L('尚未发现对端，请检查配对设置。', 'No peers yet. Check the pairing settings.'))
       }
       return h(
         'ul',
@@ -700,7 +705,7 @@ window.__ModuleLoader__.load({
             )
           : null,
 
-        h(Section, { title: `${L('对端', 'Peers')} (${peers.length})` }, h(Peers, { peers, onChanged: refresh })),
+        h(Section, { title: `${L('对端', 'Peers')} (${peers.length})` }, h(Peers, { peers, mode: data.pairing && data.pairing.mode, onChanged: refresh })),
 
         h(
           Section,
