@@ -113,6 +113,16 @@ function panelApi(engine, ctx) {
       const url = new URL(req.url || '/', 'http://gui.local')
       const route = url.pathname.slice(API_PREFIX.length)
 
+      if (req.method === 'GET' && route === '/preview') {
+        const peer = engine.config?.peers?.find(item => item.name === url.searchParams.get('peer'))
+        if (!peer || peer.trust === 'revoked') {
+          sendJson(res, 404, { ok: false, reason: 'unknown-or-revoked-peer' })
+          return
+        }
+        sendJson(res, 200, await engine.previewPeer(peer))
+        return
+      }
+
       // Rebuilt on every request: the panel must never show a stale peer state
       // just because the page was opened before the last sync pass.
       if (req.method === 'GET' && (route === '/snapshot' || route === '/snapshot/')) {
