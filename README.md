@@ -1,5 +1,7 @@
 # dsh-peer-sync
 
+[![CI](https://github.com/yc5991/dsh-peer-sync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yc5991/dsh-peer-sync/actions/workflows/ci.yml)
+
 在两端关闭自动推送和拉取后，可用 `npm run preview -- --dry-run --peer 对端名称 --port 本机DSH网页端口` 比较当前清单。输出列出单元 ID 和差异类型（仅本机、仅对端、内容不同）。它只比较已配对设备的配置与凭据单元，不读取对端文件正文，也不会停止正在运行的后台同步。
 
 让两台机器上的 dsh（Windows ↔ macOS，网线直连或同一个局域网/Wi-Fi）**自动互相发现、自动配对**，然后保持配置一致，不用再手动 scp / 粘贴 / 填 IP。
